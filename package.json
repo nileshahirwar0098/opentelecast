@@ -7,13 +7,16 @@
   "scripts": {
     "start": "node server.js",
     "host": "node host.js",
-    "test": "node test/unit.js"
+    "test": "node test/unit.js",
+    "e2e": "node test/e2e.js",
+    "bench": "node test/bench.js"
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.0",
     "@capacitor/cli": "^9.2.0",
     "@capacitor/core": "^9.2.0",
     "@capacitor/ios": "^9.2.0",
-    "livekit-client": "^2.26.3"
+    "livekit-client": "^2.26.3",
+    "playwright-core": "^1.66.0"
   }
 }
