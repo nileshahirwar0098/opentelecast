@@ -66,7 +66,7 @@ process.on('SIGINT', () => stop(0, true)).on('SIGTERM', () => stop(0, true));
 function run(cmd, args, { env = {}, stdio = ['ignore', 'inherit', 'inherit'] } = {}) {
   const p = spawn(cmd, args, { env: { ...process.env, ...env }, stdio });
   p.on('error', () => {
-    console.error(`Can't run ${cmd}. Install it first: see docs/simple-setup.md`);
+    console.error(`Can't run ${cmd}. Install it first: see docs/at-the-ground.md`);
     stop(1);
   });
   p.on('exit', (code) => stopping || (console.error(`${cmd} stopped (exit ${code}).`), stop(1)));
@@ -147,5 +147,5 @@ Crew:    ${app}/#e=${event}&crew=${crew}
 New links can take a minute to start working everywhere.
 ${cloud ? '' : `
 Video goes straight to this machine, so cameras and viewers must be on its Wi-Fi or hotspot.
-For viewers anywhere else, use LiveKit Cloud: see docs/simple-setup.md.
+For viewers anywhere else, use LiveKit Cloud: see docs/at-the-ground.md.
 `}`);
