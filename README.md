@@ -1,99 +1,83 @@
 # OpenTelecast
 
-Broadcast an event from the phones of the people who are there.
+[![ci](https://github.com/nileshahirwar0098/opentelecast/actions/workflows/ci.yml/badge.svg)](https://github.com/nileshahirwar0098/opentelecast/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-- People at the event join from their phones as a **camera** or as **commentary**.
-- People at home choose which cameras and which commentator they want.
-- Each viewer chooses an **editing style**. The editor in their own app cuts between cameras to follow the action.
+Live coverage of a local match, filmed by the phones at the ground. Every viewer gets their own automatic edit.
 
-It runs in any modern browser. The same page ships as an Android and an iOS app through [Capacitor](https://capacitorjs.com).
+![One viewer's automatic edit of a village cricket match](docs/media/demo.webp)
+
+<sub>One viewer's edit of three camera feeds made from real village-cricket footage: cuts between cameras, a six tapped on the scorer's pad and its slow-motion replay, back to live, then every camera at once. Recorded from the app in Chrome; footage by Acabashi, CC BY-SA 4.0.</sub>
+
+## What it does
+
+- **Phones are the crew.** Anyone at the ground joins from a link as a camera, a commentator or the scorer. Nothing to install.
+- **No director needed.** Each viewer's app cuts between cameras by itself, following the movement, in the style the viewer picks: action, fast cuts, calm, manual, or a grid of every camera.
+- **The scorer drives the show.** Fours, sixes and wickets on the score pad become captions and instant slow-motion replays.
+- **The crowd picks cameras.** Viewers like cameras and can limit the edit to the most liked ones.
+- **Sponsors pay for good camera work.** A camera's sponsor line shows only while it is on air and passes its setup check: sideways, steady, HD, good signal.
+- **Under a second behind the ground**, over WebRTC through [LiveKit](https://github.com/livekit/livekit).
+- **Free to run**: one command on a laptop or an Android phone, plus LiveKit Cloud's free plan for viewers anywhere.
+- **One codebase** for the browser, Android and iOS.
+
+![Joining, a camera's setup check, the scorer's pad and a viewer](docs/media/screens.jpg)
+
+## Start a match
+
+Needs Node 24 or later, `cloudflared`, and the LiveKit server or a free LiveKit Cloud project.
+
+```sh
+git clone https://github.com/nileshahirwar0098/opentelecast && cd opentelecast
+npm run host -- sunday-final
+```
+
+It prints a viewer link and a crew link. The **[simple setup guide](docs/simple-setup.md)** covers viewers anywhere, a phone as the host, and where to put cameras at a cricket match. Your own server, building the apps and tuning are in **[advanced setup](docs/advanced-setup.md)**.
 
 ## How it works
 
-Audio and video go through [LiveKit](https://github.com/livekit/livekit), an open-source WebRTC media server. Each camera sends its picture in several sizes. A viewer gets a small copy of every camera for the strip and the full size only for the camera on air. Cameras stop encoding sizes nobody is watching, which saves upload at crowded venues.
-
-Every half second each camera phone sends a motion score: how much a 32×18 copy of its picture changed. The editor (`public/director.js`) cuts on those scores:
-
-| Style | Shot length | Cuts to a camera that is |
-|---|---|---|
-| Action | 3 to 20 s | 1.5× busier |
-| Fast cuts | 1.5 to 5 s | 1.1× busier |
-| Calm | 8 to 45 s | 2.5× busier |
-| Manual | until you tap a camera | |
-| Grid | all cameras at once, no cuts | |
-
-When a shot reaches its longest length, the editor cuts to the next busiest camera anyway. Viewers can untick a camera to drop it from their edit.
-
-Sound: pick a commentator, or "Event sound" for the microphone of the camera on air.
-
-Who can do what: anyone with the event link can watch. Joining as camera or commentary needs the crew key, which the server prints when it starts.
-
-- Viewer link: `https://your.domain/#e=final`
-- Crew link: `https://your.domain/#e=final&crew=<crew key>`
-
-## Run it on your computer
-
-Needs Node 24 or later and the LiveKit server (`brew install livekit` on a Mac, other systems in the [LiveKit docs](https://docs.livekit.io/home/self-hosting/local/)).
-
-```sh
-livekit-server --dev
-npm start
+```mermaid
+flowchart LR
+  crew["Cameras, commentary, scorer"] -- "video in 3 sizes, motion scores, the score" --> sfu[("LiveKit SFU")]
+  sfu -- "big picture for the camera on air, small copies of the rest" --> viewers["Each viewer edits on their phone"]
 ```
 
-Open the crew link that `npm start` prints and join as a camera. Open http://localhost:8080 in another tab and press Watch. `npm test` checks the editor.
+The server only forwards video. Each camera sends three sizes, and a viewer takes the big one only for the camera on air. Twice a second every camera reports how much its picture changed, and the viewer's editor cuts on those numbers. The score rides on the scorer's LiveKit attributes, so a late joiner gets it at once. Replays are recorded on each viewer's phone from what they watched.
 
-Phones need HTTPS, because browsers only open the camera on `localhost` or a secure page. To use phones, put it online.
+**[design.md](docs/design.md)** has the decisions and what each costs, measurements, capacity and cost, failure modes, security, and prior art.
 
-## Put it online
+| Measured with `npm run bench` (Apple M2, every phone on one machine) | |
+|---|---|
+| Picture age, camera to screen | median 32 to 54 ms |
+| Watch pressed to first picture | 0.7 s |
+| A cut: new camera's first frame, then full size | 30 to 52 ms, then 0.36 to 0.40 s |
+| Camera upload on air / off air | about 1,240 / 90 kb/s |
 
-You need a server with a public IP address and a domain that points to it. Open TCP 80 and 443 for Caddy, and TCP 7881 and UDP 7882 for LiveKit media. Keep 7880 and 8080 closed to the outside: Caddy reaches them on the same machine.
+## Tests
 
-1. Make LiveKit keys with `livekit-server generate-keys`, save this as `livekit.yaml`, and run `livekit-server --config livekit.yaml`:
+`npm test` runs the unit tests for the editor and the scoring. `npm run e2e` plays a whole match through a real LiveKit with six headless Chrome phones: 47 checks, from the server's trust boundary to the host ending the event. Both run on every push, which also builds the Android APK and an unsigned iOS app.
 
-   ```yaml
-   port: 7880
-   rtc:
-     tcp_port: 7881
-     udp_port: 7882
-     use_external_ip: true
-   keys:
-     <API key>: <API secret>
-   ```
+## Code
 
-2. Run the app server:
+| | |
+|---|---|
+| `server.js` | The page, a token for each role, likes. Node standard library only. |
+| `host.js` | `npm run host`: LiveKit, the server and free HTTPS links in one command. |
+| `public/app.js` | The app: home screen, the four roles, the editor, replays. |
+| `public/director.js`, `public/score.js` | The editor's choice and cricket scoring, as pure functions. |
+| `test/` | Unit tests, the end-to-end suite and the benchmark. |
 
-   ```sh
-   PUBLIC_URL=https://your.domain \
-   LIVEKIT_URL=wss://your.domain \
-   LIVEKIT_API_KEY=<API key> LIVEKIT_API_SECRET=<API secret> \
-   CREW_KEY=<long random word> npm start
-   ```
-
-3. Put your domain in `Caddyfile` and run `caddy run`. Caddy gets the certificate, sends `/rtc` to LiveKit and everything else to the app server.
-
-Use Caddy 2.10 or later and keep its default TLS settings. They use X25519MLKEM768, a hybrid post-quantum key exchange, with browsers that support it, and classical key exchange with the rest.
-
-## Apps
-
-```sh
-npm install
-npx cap sync
-npx cap open android   # Android Studio, then Build > Build APK
-npx cap open ios       # Xcode
-```
-
-The apps carry the page inside them, so on first start they ask for the event link: paste the viewer link or the crew link. It has to start with `https://`.
-
-Every push to GitHub builds a debug APK (`.github/workflows/apk.yml`), which you can download from the run's Artifacts. Google Play needs a signed release build and a Play developer account. Installing on iPhones needs an Apple Developer account.
+No build step and no framework: the page is the app, and [Capacitor](https://capacitorjs.com) wraps it for Android and iOS.
 
 ## Not built yet
 
-- No moderation inside the app. Anyone with the crew key can broadcast: change `CREW_KEY` and restart to lock everyone out.
-- One crew key per server, not per event.
-- A shaking phone scores as action.
-- No recording or replays.
-- For very large audiences, run LiveKit as a cluster or add HLS output with LiveKit Egress.
+- Audiences in the thousands. That needs HLS output through LiveKit Egress.
+- Recording the match for later.
+- Crew keys per event, and moderation beyond the crew key.
+- Protection against likes from scripted fake viewers.
+- Not yet tried on real phones: this version's features, a phone as the host, the iOS app.
 
 ## License
 
 MIT. `public/livekit-client.umd.js` is LiveKit's client SDK, copied from `node_modules/livekit-client/dist` under the Apache 2.0 license in `LICENSE-livekit-client`.
+
+The pictures in `docs/media` were recorded from the app showing "Aythorpe Roding CC v Terling CC, Essex, England" videos [4](https://commons.wikimedia.org/wiki/File:Aythorpe_Roding_CC_v_Terling_CC,_Essex,_England_Video_4_bowler_hit_for_six.webm), [2](https://commons.wikimedia.org/wiki/File:Aythorpe_Roding_CC_v_Terling_CC,_Essex,_England_Video_2_batsman_hits_cover_drives.webm) and [1](https://commons.wikimedia.org/wiki/File:Aythorpe_Roding_CC_v_Terling_CC,_Essex,_England_Video_1_batsman_clean_bowled_out.webm) by Acabashi on Wikimedia Commons, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The footage was trimmed and scaled; those pictures are under CC BY-SA 4.0 too.
