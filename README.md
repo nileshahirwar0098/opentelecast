@@ -54,7 +54,7 @@ The server only forwards video. Each camera sends three sizes, and a viewer take
 
 ## Tests
 
-`npm test` runs the unit tests for the editor and the scoring. `npm run e2e` plays a whole match through a real LiveKit with six headless Chrome phones: 47 checks, from the server's trust boundary to the host ending the event. Both run on every push, which also builds the Android APK and an unsigned iOS app.
+`npm test` runs the unit tests for the editor and the scoring. `npm run e2e` plays a whole match through a real LiveKit with six headless Chrome phones: 47 checks, from the server's trust boundary to the host ending the event. CI runs both on every pull request and every push to main, and builds the Android APK and an unsigned iOS app.
 
 ## Code
 

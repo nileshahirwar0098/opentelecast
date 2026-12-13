@@ -85,7 +85,7 @@ npx cap open android   # Android Studio: build an APK from the Build menu
 npx cap open ios       # Xcode
 ```
 
-Every push builds both in GitHub Actions (`.github/workflows/ci.yml`). Download them from the run's Artifacts:
+GitHub Actions builds both on every pull request and every push to main (`.github/workflows/ci.yml`). Download them from the run's Artifacts:
 
 - **Android**: a debug APK. Install it after allowing installs from your browser or file manager. Google Play needs a signed release build and a Play developer account.
 - **iOS**: an unsigned `.ipa`. Sign and install it with [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io) and your Apple ID. With a free Apple ID the app stops opening after 7 days and must be installed again; TestFlight and the App Store need the Apple Developer Program at $99 a year. Or skip the app: in Safari, Share then Add to Home Screen gives the same page with its own icon.

@@ -202,7 +202,7 @@ The Ctrl-C and crash timings come from runs through real Cloudflare tunnels, wit
 ## Testing
 
 - **Unit** (`npm test`): the editor and the scoring, as pure functions with `node:assert`. Extras, a new over after the sixth legal ball, ties, wins by runs, chases with no over limit.
-- **End to end** (`npm run e2e`): a real LiveKit, the real server and six headless Chrome phones with drawn cameras, through a match. 47 checks: the server's trust boundary (crew key, grants, text cleaning, likes only for real cameras, path traversal, headers), the editor's choices, taking over by tapping a camera, setup checks, sponsor rules, the score bug through quick taps, captions, slow motion at half speed, a scorer leaving and coming back, likes and "most liked only", a late joiner, a camera leaving, and the host ending the event. Runs on every push in GitHub Actions.
+- **End to end** (`npm run e2e`): a real LiveKit, the real server and six headless Chrome phones with drawn cameras, through a match. 47 checks: the server's trust boundary (crew key, grants, text cleaning, likes only for real cameras, path traversal, headers), the editor's choices, taking over by tapping a camera, setup checks, sponsor rules, the score bug through quick taps, captions, slow motion at half speed, a scorer leaving and coming back, likes and "most liked only", a late joiner, a camera leaving, and the host ending the event. Runs in GitHub Actions on every pull request and every push to main.
 - **Benchmark** (`npm run bench`): the numbers above.
 - **By hand**: v0.1 on a real Android phone through Cloudflare tunnels; `npm run host` through real tunnels for this version, including Ctrl-C from a terminal.
 

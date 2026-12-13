@@ -1,7 +1,11 @@
-# Every push: unit tests, the end-to-end suite against a real LiveKit, a debug APK and an unsigned iOS build.
-# Download the apps from the run's Artifacts: each is the file itself, not a zip.
+# Every pull request and every push to main: unit tests, the end-to-end suite against a real LiveKit, a debug APK
+# and an unsigned iOS build. Download the apps from the run's Artifacts: each is the file itself, not a zip.
 name: ci
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
