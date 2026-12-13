@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "start": "node server.js",
-    "test": "node test.js"
+    "test": "node test/unit.js"
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.0",
