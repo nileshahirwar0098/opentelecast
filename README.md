@@ -16,11 +16,11 @@ Every half second each camera phone sends a motion score: how much a 32×18 copy
 
 | Style | Shot length | Cuts to a camera that is |
 |---|---|---|
-| Follow the action | 3 to 20 s | 1.5× busier |
+| Action | 3 to 20 s | 1.5× busier |
 | Fast cuts | 1.5 to 5 s | 1.1× busier |
 | Calm | 8 to 45 s | 2.5× busier |
 | Manual | until you tap a camera | |
-| All cameras | grid, no cuts | |
+| Grid | all cameras at once, no cuts | |
 
 When a shot reaches its longest length, the editor cuts to the next busiest camera anyway. Viewers can untick a camera to drop it from their edit.
 
