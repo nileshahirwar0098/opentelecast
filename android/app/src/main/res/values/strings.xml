@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">OpenTelecast</string>
+    <string name="title_activity_main">OpenTelecast</string>
+    <string name="package_name">org.opentelecast.app</string>
+    <string name="custom_url_scheme">org.opentelecast.app</string>
+</resources>

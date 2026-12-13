@@ -1,0 +1,5 @@
+{
+  "appId": "org.opentelecast.app",
+  "appName": "OpenTelecast",
+  "webDir": "public"
+}

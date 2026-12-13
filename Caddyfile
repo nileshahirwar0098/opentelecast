@@ -1,0 +1,8 @@
+# Put your domain on the next line, then: caddy run
+# Caddy 2.10+ gets the certificate itself and uses post-quantum hybrid key exchange (X25519MLKEM768)
+# by default. Leave the tls settings alone.
+your.domain {
+	encode zstd gzip
+	reverse_proxy /rtc* localhost:7880
+	reverse_proxy localhost:8080
+}

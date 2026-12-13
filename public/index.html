@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OpenTelecast</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; font: 16px/1.4 system-ui, sans-serif; }
+  body { margin: 0; background: #111; color: #eee; }
+  [hidden] { display: none !important; }
+  main { max-width: 420px; margin: 0 auto; padding: 32px 16px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  label { display: block; margin: 14px 0 4px; color: #aaa; font-size: 14px; }
+  input, select, button { font: inherit; padding: 10px 12px; border: 1px solid #333; border-radius: 6px; background: #1c1c1c; color: #eee; }
+  main input, main button { width: 100%; box-sizing: border-box; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .5; }
+  .primary { margin-top: 16px; background: #eee; color: #111; border-color: #eee; }
+  details { margin-top: 28px; padding-top: 14px; border-top: 1px solid #262626; }
+  summary { cursor: pointer; color: #aaa; }
+  .pair { display: flex; gap: 8px; margin-top: 16px; }
+  .note { color: #888; font-size: 14px; overflow-wrap: anywhere; }
+  .error { color: #f77; }
+  .stage { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  .big { flex: 1; min-height: 0; width: 100%; background: #000; object-fit: contain; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); background: #181818; }
+  .grow { flex: 1; }
+  .live { color: #f55; font-weight: 600; }
+  #strip { display: flex; gap: 6px; padding: 6px; overflow-x: auto; background: #181818; }
+  .tile { position: relative; flex: 0 0 160px; aspect-ratio: 16 / 9; }
+  .tile button { width: 100%; height: 100%; padding: 0; overflow: hidden; background: #000; border: 2px solid transparent; }
+  .tile.on button { border-color: #f55; }
+  .tile video { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .tile span { position: absolute; left: 6px; bottom: 6px; padding: 1px 5px; border-radius: 3px; background: #000b; font-size: 12px; }
+  .tile i { position: absolute; left: 2px; top: 2px; height: 3px; background: #5c5; }
+  .tile input { position: absolute; top: 6px; right: 6px; margin: 0; }
+  [data-style=grid] #program { display: none; }
+  [data-style=grid] #strip { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-content: start; }
+</style>
+</head>
+<body>
+<main id="home">
+  <h1>OpenTelecast</h1>
+  <p class="note">Watch an event through the phones of the people who are there.</p>
+  <div id="app-link" hidden>
+    <label for="link">Event link</label>
+    <input id="link" type="url" placeholder="https://…/#e=final">
+  </div>
+  <label for="event">Event</label>
+  <input id="event" value="main" autocapitalize="off" autocomplete="off">
+  <button class="primary" id="join-viewer">Watch</button>
+  <details id="crew-box">
+    <summary>At the event? Join the crew</summary>
+    <label for="name">Your name or spot</label>
+    <input id="name" placeholder="North stand" maxlength="40">
+    <label for="crew">Crew key</label>
+    <input id="crew" autocapitalize="off" autocomplete="off">
+    <div class="pair"><button id="join-camera">Join as camera</button><button id="join-commentary">Join as commentary</button></div>
+  </details>
+  <p class="note" id="share"></p>
+  <p class="note error" id="error" role="alert"></p>
+</main>
+
+<section class="stage" id="camera-screen" hidden>
+  <video class="big" id="preview" muted playsinline></video>
+  <div class="bar"><span class="live">LIVE</span><span class="grow"></span><button id="flip">Flip camera</button><button class="leave">Leave</button></div>
+</section>
+
+<section class="stage" id="commentary-screen" hidden>
+  <main><h1 id="mic-state">On air</h1><label for="level">Your mic</label><meter id="level" max="0.3" style="width: 100%"></meter></main>
+  <div class="bar"><span class="grow"></span><button id="mute">Mute</button><button class="leave">Leave</button></div>
+</section>
+
+<section class="stage" id="viewer-screen" hidden>
+  <video class="big" id="program" muted playsinline></video>
+  <div id="strip"></div>
+  <div class="bar">
+    <select id="style" aria-label="Editing style">
+      <option value="action">Follow the action</option>
+      <option value="fast">Fast cuts</option>
+      <option value="calm">Calm</option>
+      <option value="manual">Manual (tap a camera)</option>
+      <option value="grid">All cameras</option>
+    </select>
+    <select id="sound" aria-label="Sound"><option value="">Event sound</option></select>
+    <span class="grow note" id="status"></span>
+    <button id="unmute" hidden>Tap for sound</button>
+    <button class="leave">Leave</button>
+  </div>
+</section>
+
+<script src="livekit-client.umd.js"></script>
+<script type="module">
+import { pick } from './director.js';
+
+const { Room, RoomEvent, Track, VideoPresets, createAudioAnalyser } = LivekitClient;
+const $ = (s) => document.querySelector(s);
+
+// In a browser, the page's own server hands out tokens. In the app, the pasted event link says where that server is.
+const inApp = !!window.Capacitor?.isNativePlatform();
+let server = inApp ? '' : location.origin;
+let leaving = false, joining = false;
+
+function readLink(href) {
+  const u = new URL(href), h = new URLSearchParams(u.hash.slice(1));
+  if (inApp) server = u.origin;
+  if (h.get('e')) $('#event').value = h.get('e');
+  if (h.get('crew')) {
+    $('#crew').value = h.get('crew');
+    $('#crew-box').open = true;
+  }
+  showShare();
+}
+
+function showShare() {
+  $('#share').textContent = server ? `Viewers open ${server}/#e=${encodeURIComponent($('#event').value)}` : '';
+}
+
+$('#app-link').hidden = !inApp;
+$('#link').onchange = () => {
+  try {
+    readLink($('#link').value);
+    localStorage.link = $('#link').value;
+    $('#error').textContent = '';
+  } catch {
+    $('#error').textContent = 'Paste the whole link, starting with https://';
+  }
+};
+if (!inApp) readLink(location.href);
+else if (localStorage.link) {
+  $('#link').value = localStorage.link;
+  readLink(localStorage.link);
+}
+$('#event').oninput = showShare;
+$('#name').value = localStorage.name || '';
+$('#error').textContent = sessionStorage.msg || '';
+sessionStorage.removeItem('msg');
+
+for (const role of ['viewer', 'camera', 'commentary']) {
+  $(`#join-${role}`).onclick = async () => {
+    if (joining) return;
+    joining = true;
+    await join(role).catch((e) => { $('#error').textContent = e.message; });
+    joining = false;
+  };
+}
+for (const b of document.querySelectorAll('.leave')) b.onclick = () => { leaving = true; location.reload(); };
+
+async function join(role) {
+  localStorage.name = $('#name').value;
+  const q = new URLSearchParams({ role, event: $('#event').value.trim(), name: $('#name').value, crew: $('#crew').value.trim() });
+  const res = await fetch(`${server}/token?${q}`).catch(() => null);
+  if (!res?.ok) {
+    $('#error').textContent = res ? await res.text() : 'Can\'t reach the server. Check the event link and your connection.';
+    return;
+  }
+  const { url, token } = await res.json();
+  const room = new Room({ adaptiveStream: true, dynacast: true });
+  await room.connect(url, token, { autoSubscribe: false });
+  room.on(RoomEvent.Disconnected, () => leaving || bail('Lost the connection to the event.'));
+  $('#home').hidden = true;
+  $(`#${role}-screen`).hidden = false;
+  try {
+    await { camera, commentary, viewer: watch }[role](room);
+  } catch (e) {
+    bail(e.name === 'NotAllowedError' ? 'Allow camera and microphone access, then try again.' : e.message);
+  }
+}
+
+function bail(msg) {
+  leaving = true;
+  sessionStorage.msg = msg;
+  location.reload();
+}
+
+function keepAwake() {
+  const lock = () => navigator.wakeLock?.request('screen').catch(() => {});
+  lock();
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && lock());
+}
+
+async function camera(room) {
+  const me = room.localParticipant;
+  await me.setCameraEnabled(true, { facingMode: 'environment', resolution: VideoPresets.h720.resolution });
+  // Crowd noise is the point here, so the browser's voice filters go off.
+  await me.setMicrophoneEnabled(true, { echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+  const track = me.getTrackPublication(Track.Source.Camera).videoTrack;
+  const preview = $('#preview');
+  track.attach(preview);
+  let facing = 'environment';
+  $('#flip').onclick = () => {
+    facing = facing === 'user' ? 'environment' : 'user';
+    track.restartTrack({ facingMode: facing });
+  };
+  keepAwake();
+  // Motion score: how much a 32x18 copy of the picture changed in the last half second. Viewers' editors cut on it.
+  const g = Object.assign(document.createElement('canvas'), { width: 32, height: 18 }).getContext('2d', { willReadFrequently: true });
+  let last;
+  setInterval(() => {
+    g.drawImage(preview, 0, 0, 32, 18);
+    const px = g.getImageData(0, 0, 32, 18).data;
+    let diff = 0;
+    if (last) for (let i = 1; i < px.length; i += 4) diff += Math.abs(px[i] - last[i]); // green channel, close enough to brightness
+    last = px;
+    me.publishData(new TextEncoder().encode((diff / (32 * 18 * 255)).toFixed(4)), { reliable: false, topic: 'motion' });
+  }, 500);
+}
+
+async function commentary(room) {
+  const me = room.localParticipant;
+  await me.setMicrophoneEnabled(true); // voice filters stay on: they push the crowd down under your voice
+  const { calculateVolume } = createAudioAnalyser(me.getTrackPublication(Track.Source.Microphone).audioTrack);
+  setInterval(() => { $('#level').value = calculateVolume(); }, 200);
+  $('#mute').onclick = async () => {
+    await me.setMicrophoneEnabled(!me.isMicrophoneEnabled);
+    $('#mute').textContent = me.isMicrophoneEnabled ? 'Mute' : 'Unmute';
+    $('#mic-state').textContent = me.isMicrophoneEnabled ? 'On air' : 'Muted';
+  };
+  keepAwake();
+}
+
+async function watch(room) {
+  const scores = {}, skipped = new Set(), tiles = new Map();
+  let program = null, cutAt = 0, onMain = null;
+  const style = $('#style'), sound = $('#sound'), main = $('#program');
+  const people = () => [...room.remoteParticipants.values()];
+  const cams = () => people().filter((p) => p.identity.startsWith('camera-') && p.getTrackPublication(Track.Source.Camera));
+
+  room.on(RoomEvent.DataReceived, (data, p, _kind, topic) => {
+    if (topic !== 'motion' || !p) return;
+    const v = Math.min(1, Math.max(0, Number(new TextDecoder().decode(data)) || 0)); // a camera can send anything
+    scores[p.identity] = 0.6 * (scores[p.identity] || 0) + 0.4 * v; // smoothed over about a second
+  });
+
+  // Bring the page in line with the room: sound menu, camera tiles, subscriptions, main picture.
+  function sync() {
+    const voices = people().filter((p) => p.identity.startsWith('commentary-'));
+    if (['', ...voices.map((p) => p.identity)].join() !== [...sound.options].map((o) => o.value).join()) {
+      const picked = sound.value;
+      sound.replaceChildren(new Option('Event sound', ''), ...voices.map((p) => new Option(`Commentary: ${p.name}`, p.identity)));
+      sound.value = voices.some((p) => p.identity === picked) ? picked : '';
+    }
+
+    for (const p of cams()) {
+      if (tiles.has(p.identity)) continue;
+      const t = document.createElement('div');
+      t.className = 'tile';
+      t.innerHTML = '<button><video muted playsinline></video><span></span><i></i></button><input type="checkbox" checked aria-label="Use in my edit">';
+      t.querySelector('span').textContent = p.name;
+      t.querySelector('button').onclick = () => {
+        style.value = 'manual';
+        style.onchange();
+        cut(p.identity);
+      };
+      t.querySelector('input').onchange = (e) => {
+        if (e.target.checked) skipped.delete(p.identity);
+        else skipped.add(p.identity);
+        sync();
+      };
+      tiles.set(p.identity, t);
+      $('#strip').append(t);
+    }
+    for (const [id, t] of tiles) {
+      if (room.remoteParticipants.has(id)) continue;
+      t.remove();
+      tiles.delete(id);
+    }
+
+    // Pictures of every camera in my edit; sound from the commentator I picked, or else from the camera on air.
+    for (const p of people()) {
+      for (const pub of p.trackPublications.values()) {
+        const want = pub.kind === Track.Kind.Video ? !skipped.has(p.identity) : p.identity === (sound.value || program);
+        if (pub.isDesired !== want) pub.setSubscribed(want);
+      }
+    }
+
+    const track = room.remoteParticipants.get(program)?.getTrackPublication(Track.Source.Camera)?.videoTrack;
+    if (track !== onMain) {
+      onMain?.detach(main);
+      track?.attach(main);
+      onMain = track;
+    }
+    for (const [id, t] of tiles) t.classList.toggle('on', id === program);
+    $('#status').textContent = tiles.size ? '' : 'Waiting for cameras…';
+  }
+
+  function cut(id) {
+    if (id === program) return;
+    program = id;
+    cutAt = performance.now();
+    sync();
+  }
+
+  room
+    .on(RoomEvent.ParticipantConnected, sync)
+    .on(RoomEvent.ParticipantDisconnected, sync)
+    .on(RoomEvent.TrackPublished, sync)
+    .on(RoomEvent.TrackUnpublished, sync)
+    .on(RoomEvent.TrackSubscribed, (track, _pub, p) => {
+      if (track.kind === Track.Kind.Audio) document.body.append(track.attach());
+      else {
+        const v = tiles.get(p.identity)?.querySelector('video');
+        if (v) track.attach(v);
+      }
+      sync();
+    })
+    .on(RoomEvent.TrackUnsubscribed, () => {
+      for (const a of document.querySelectorAll('audio')) if (!a.srcObject) a.remove(); // LiveKit has already detached it
+      sync();
+    })
+    .on(RoomEvent.AudioPlaybackStatusChanged, () => { $('#unmute').hidden = room.canPlaybackAudio; });
+  $('#unmute').onclick = () => room.startAudio();
+  $('#unmute').hidden = room.canPlaybackAudio;
+  style.onchange = () => { document.body.dataset.style = style.value; };
+  sound.onchange = sync;
+  style.onchange();
+  sync();
+
+  // The editor: every half second, the chosen style says which camera should be on air.
+  setInterval(() => {
+    const pool = cams().filter((p) => !skipped.has(p.identity)).map((p) => ({ id: p.identity, score: scores[p.identity] || 0 }));
+    cut(pick(style.value, pool, program, (performance.now() - cutAt) / 1000));
+    for (const [id, t] of tiles) t.querySelector('i').style.width = `${Math.min(96, (scores[id] || 0) * 1000)}%`;
+  }, 500);
+}
+</script>
+</body>
+</html>

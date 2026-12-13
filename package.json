@@ -1,0 +1,18 @@
+{
+  "name": "opentelecast",
+  "version": "0.1.0",
+  "description": "Broadcast an event from the phones of the people who are there",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "livekit-client": "^2.26.3"
+  }
+}
