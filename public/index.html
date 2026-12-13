@@ -5,124 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0c0e">
 <title>OpenTelecast</title>
-<link rel="icon" href="data:,">
-<style>
-  :root {
-    color-scheme: dark;
-    --bg: #0b0c0e; --panel: #141619; --raised: #1d2024; --line: #2b2f35;
-    --text: #f2f3f5; --muted: #9aa1a9; --live: #e5383b; --warn: #f2a33a; --go: #3fca6b;
-    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); -webkit-tap-highlight-color: transparent; }
-  [hidden] { display: none !important; }
-  button, input, select { font: inherit; color: inherit; }
-  button { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-  .ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-  /* Home */
-  main { max-width: 440px; margin: 0 auto; padding: max(40px, env(safe-area-inset-top)) 20px 40px; }
-  h1 { margin: 0; font-size: 26px; letter-spacing: -.01em; }
-  .lede { margin: 6px 0 22px; color: var(--muted); }
-  .card { margin-top: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
-  .field { margin-bottom: 14px; }
-  label, .label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
-  input, select { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
-  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); font-weight: 600; }
-  .btn.primary { border-color: var(--text); background: var(--text); color: var(--bg); }
-  .btn:disabled { opacity: .5; }
-  .stack > * + * { margin-top: 10px; }
-  .pair { display: flex; gap: 10px; }
-  summary { cursor: pointer; font-weight: 600; }
-  details[open] summary { margin-bottom: 16px; }
-  .note { margin: 10px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-  .error { color: #ff7b7b; }
-
-  /* Shared by the live screens */
-  .stage { position: fixed; inset: 0; background: #000; }
-  .live { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 5px; background: var(--live); color: #fff; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: .04em; }
-  .live i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.6s ease-in-out infinite; }
-  .live.off { background: #3b4047; }
-  .live.off i { animation: none; opacity: .5; }
-  @keyframes pulse { 50% { opacity: .3; } }
-  .tag { max-width: 45vw; overflow: hidden; padding: 5px 8px; border-radius: 5px; background: rgb(0 0 0 / .55); font-size: 13px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-  .topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 28px max(12px, env(safe-area-inset-left)); background: linear-gradient(rgb(0 0 0 / .55), transparent); }
-  .actions { display: flex; align-items: center; gap: 6px; margin-left: auto; transition: opacity .25s; }
-  .icon { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: rgb(0 0 0 / .4); }
-  .bottombar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 12px; padding: 36px 16px max(20px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(0 0 0 / .6)); }
-  .overlay-btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border: 1px solid rgb(255 255 255 / .2); border-radius: 10px; background: rgb(0 0 0 / .5); font-weight: 600; }
-  .overlay-btn.danger { border-color: var(--live); background: var(--live); }
-  .toast { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 52px); left: 50%; z-index: 10; transform: translateX(-50%); padding: 8px 14px; border-radius: 8px; background: var(--warn); color: #111; font-size: 14px; font-weight: 600; }
-
-  /* Camera */
-  .full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-  .hint { position: absolute; left: 50%; bottom: 112px; display: none; margin: 0; padding: 8px 14px; transform: translateX(-50%); border-radius: 8px; background: rgb(0 0 0 / .6); font-size: 14px; white-space: nowrap; }
-  @media (orientation: portrait) { .hint { display: block; } }
-
-  /* Commentary */
-  .commentary { display: grid; place-items: center; background: radial-gradient(circle at 50% 42%, #1b1e22, var(--bg) 65%); }
-  .mic { display: grid; place-items: center; width: 136px; height: 136px; margin: 0 auto; border: 0; border-radius: 50%; background: var(--live); color: #fff; box-shadow: 0 0 0 min(calc(var(--level, 0) * 150px), 36px) rgb(229 56 59 / .2); transition: box-shadow .12s linear, background .2s; }
-  .mic .ic { width: 52px; height: 52px; }
-  .mic.muted { background: var(--raised); color: var(--muted); box-shadow: none; }
-  .mic-hint { margin: 52px 0 0; color: var(--muted); text-align: center; }
-
-  /* Viewer. Upright: picture on top, controls below. Sideways: picture fills the screen, controls float over it. */
-  .viewer { display: flex; flex-direction: column; background: var(--bg); }
-  .screen { position: relative; flex: none; width: 100%; aspect-ratio: 16 / 9; background: #000; }
-  .screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-  .empty { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; color: var(--muted); }
-  .unmute { position: absolute; left: 50%; top: 50%; z-index: 2; padding: 12px 20px; transform: translate(-50%, -50%); border: 0; border-radius: 10px; background: var(--text); color: var(--bg); font-weight: 700; }
-  .event-name { margin-right: 4px; color: rgb(255 255 255 / .85); font-size: 14px; font-weight: 600; }
-  .dock { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 16px max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); transition: opacity .25s; }
-  .controls { display: grid; gap: 16px; }
-  .dock .note { margin-top: 8px; }
-  .seg { display: flex; gap: 2px; overflow-x: auto; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); scrollbar-width: none; }
-  .seg button { flex: 1 0 auto; padding: 8px 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
-  .seg button[aria-checked=true] { background: var(--text); color: var(--bg); }
-  #strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-  .tile { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #000; }
-  .tile button { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; }
-  .tile button::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / .75)); }
-  .tile video { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .tile span { position: absolute; left: 8px; right: 32px; bottom: 7px; z-index: 1; overflow: hidden; font-size: 13px; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-  .tile i { position: absolute; left: 0; bottom: 0; z-index: 1; height: 3px; background: var(--go); transition: width .4s; }
-  .tile input { position: absolute; top: 7px; right: 7px; z-index: 2; width: 18px; height: 18px; margin: 0; accent-color: var(--text); }
-  .tile.on::after { content: ""; position: absolute; inset: 0; z-index: 1; border: 3px solid var(--live); border-radius: 10px; pointer-events: none; }
-  body.idle .actions { opacity: 0; pointer-events: none; }
-  [data-style=grid] .screen { display: none; }
-  [data-style=grid] .dock { padding-top: calc(max(12px, env(safe-area-inset-top)) + 56px); }
-  [data-style=grid] #strip { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
-
-  @media (orientation: landscape) {
-    .screen { position: absolute; inset: 0; aspect-ratio: auto; }
-    .dock { position: absolute; left: 0; right: 0; bottom: 0; flex: none; overflow: visible; gap: 10px; padding-top: 40px; background: linear-gradient(transparent, rgb(0 0 0 / .85) 40%); }
-    .dock .label, .dock label, .dock .note { display: none; }
-    .controls { display: flex; align-items: center; gap: 10px; }
-    .controls .group:first-child { min-width: 0; }
-    .controls select { width: auto; max-width: 40vw; padding: 9px 12px; background: var(--raised); }
-    .cams { order: -1; }
-    #strip { display: flex; overflow-x: auto; scrollbar-width: none; }
-    #strip .tile { flex: 0 0 144px; }
-    body.idle:not([data-style=grid]) .dock { opacity: 0; pointer-events: none; }
-    [data-style=grid] .dock { top: 0; overflow-y: auto; background: var(--bg); }
-    [data-style=grid] .cams { order: 0; }
-    [data-style=grid] #strip { display: grid; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .live i { animation: none; }
-    * { transition: none !important; }
-  }
-</style>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+<svg class="defs" width="0" height="0" aria-hidden="true">
   <symbol id="i-flip" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.3-6.4L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.3 6.4L3 16M3 21v-5h5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
   <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></symbol>
+  <symbol id="i-tally" viewBox="0 0 24 24"><path d="M5 4v16M9 4v16M13 4v16M17 4v16M3 15l18-6"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1 7.8 7.7 7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 15a9 9 0 1 0 2.1-9.4L3 10"/></symbol>
+  <symbol id="i-slow" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"/></symbol>
 </svg>
 
 <main id="home">
@@ -153,9 +52,15 @@
       <label for="crew">Crew key</label>
       <input id="crew" autocapitalize="off" autocomplete="off" spellcheck="false">
     </div>
-    <div class="pair">
+    <div class="field">
+      <label for="ad">Sponsor for your camera (optional)</label>
+      <input id="ad" placeholder="Sharma Sports, Main Bazar" maxlength="40">
+      <p class="note">Viewers see it while your camera is on air and passes its setup check: sideways, steady, HD, good signal.</p>
+    </div>
+    <div class="trio">
       <button class="btn" id="join-camera"><svg class="ic" aria-hidden="true"><use href="#i-cam"/></svg>Camera</button>
       <button class="btn" id="join-commentary"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Commentary</button>
+      <button class="btn" id="join-scorer"><svg class="ic" aria-hidden="true"><use href="#i-tally"/></svg>Scorer</button>
     </div>
   </details>
   <p class="note error" id="error" role="alert"></p>
@@ -163,7 +68,20 @@
 
 <section class="stage" id="camera-screen" hidden>
   <video class="full" id="preview" muted playsinline></video>
-  <div class="topbar"><span class="live"><i></i>LIVE</span><span class="tag" id="cam-time">0:00</span></div>
+  <div class="topbar">
+    <span class="live"><i></i>LIVE</span>
+    <span class="tag" id="cam-time">0:00</span>
+    <span class="tag" id="cam-likes" hidden><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span></span></span>
+  </div>
+  <div class="setup">
+    <ul id="checks">
+      <li data-check="sideways">Sideways</li>
+      <li data-check="steady">Steady</li>
+      <li data-check="hd">HD picture</li>
+      <li data-check="signal">Good signal</li>
+    </ul>
+    <p id="checks-note"></p>
+  </div>
   <p class="hint">Turn your phone sideways for a wider shot</p>
   <div class="bottombar">
     <button class="overlay-btn" id="flip"><svg class="ic" aria-hidden="true"><use href="#i-flip"/></svg>Flip</button>
@@ -180,14 +98,57 @@
   <div class="bottombar"><button class="overlay-btn leave"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg>Leave</button></div>
 </section>
 
+<section class="stage scorer" id="scorer-screen" hidden>
+  <div class="topbar">
+    <span class="live"><i></i>SCORING</span>
+    <span class="tag" id="pad-event"></span>
+    <div class="actions"><button class="icon leave" aria-label="Leave"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  </div>
+  <div class="pad">
+    <form class="card" id="setup">
+      <div class="field"><label for="team1">Batting first</label><input id="team1" maxlength="16" required pattern=".*\S.*" title="Type the team's name"></div>
+      <div class="field"><label for="team2">Bowling first</label><input id="team2" maxlength="16" required pattern=".*\S.*" title="Type the team's name"></div>
+      <div class="field"><label for="overs">Overs a side (empty for no limit)</label><input id="overs" type="number" min="1" max="100" inputmode="numeric"></div>
+      <button class="btn primary">Start scoring</button>
+    </form>
+    <div id="board" hidden>
+      <div class="board-score"><b id="pad-bat"></b><span id="pad-runs"></span></div>
+      <p class="board-sub"><span id="pad-overs"></span><span id="pad-note"></span></p>
+      <div class="balls" id="pad-over"></div>
+      <span class="label">Extra on the next ball</span>
+      <div class="seg" role="group" aria-label="Extra on the next ball">
+        <button data-x="wd" aria-pressed="false">Wide</button>
+        <button data-x="nb" aria-pressed="false">No ball</button>
+        <button data-x="b" aria-pressed="false">Bye</button>
+        <button data-x="lb" aria-pressed="false">Leg bye</button>
+      </div>
+      <div class="keys">
+        <button data-r="0">0</button><button data-r="1">1</button><button data-r="2">2</button><button data-r="3">3</button>
+        <button data-r="4">4</button><button data-r="6">6</button><button class="out" id="out">Out</button><button class="undo" id="undo">Undo</button>
+      </div>
+      <div class="pair"><button class="btn" id="end-inns">End innings</button><button class="btn" id="new-match">New match</button></div>
+    </div>
+  </div>
+</section>
+
 <section class="stage viewer" id="viewer-screen" hidden>
   <div class="screen">
     <video id="program" muted playsinline></video>
+    <canvas id="still" hidden></canvas>
+    <video id="replay" muted playsinline hidden></video>
     <p class="empty" id="status">Waiting for cameras to join</p>
+    <div class="score" id="score" hidden>
+      <div class="line"><b id="sc-bat"></b><span class="runs" id="sc-runs"></span><span class="dim" id="sc-overs"></span></div>
+      <div class="dim" id="sc-note"></div>
+      <div class="balls" id="sc-over"></div>
+    </div>
+    <div class="sponsor" id="sponsor" hidden><small>Camera sponsored by</small><b id="sponsor-name"></b></div>
+    <p class="flash" id="flash" hidden></p>
+    <button class="overlay-btn back" id="back" hidden>Back to live</button>
     <button class="unmute" id="unmute" hidden>Tap for sound</button>
   </div>
   <div class="topbar">
-    <span class="live"><i></i>LIVE</span>
+    <span class="live" id="badge"><i></i><span id="badge-word">LIVE</span></span>
     <span class="tag" id="on-air" hidden></span>
     <div class="actions">
       <span class="event-name" id="event-name"></span>
@@ -196,8 +157,14 @@
     </div>
   </div>
   <div class="dock">
+    <p class="grid-score" id="grid-score" hidden></p>
     <div class="controls">
-      <div class="group">
+      <div class="replays" id="replays">
+        <button class="btn" id="replay-btn"><svg class="ic" aria-hidden="true"><use href="#i-replay"/></svg>Replay</button>
+        <button class="btn" id="slow-btn"><svg class="ic" aria-hidden="true"><use href="#i-slow"/></svg>Slow-mo</button>
+      </div>
+      <label class="check" id="auto-box" hidden><input type="checkbox" id="auto">Replay fours, sixes and wickets in slow motion</label>
+      <div class="edit">
         <span class="label" id="edit-label">Editing</span>
         <div class="seg" role="radiogroup" aria-labelledby="edit-label">
           <button role="radio" data-edit="action" aria-checked="true">Action</button>
@@ -208,9 +175,18 @@
         </div>
         <p class="note" id="edit-note"></p>
       </div>
-      <div class="group">
-        <label for="sound">Sound</label>
-        <select id="sound"><option value="">Event sound</option></select>
+      <div class="pair">
+        <div><label for="sound">Sound</label><select id="sound"><option value="">Event sound</option></select></div>
+        <div>
+          <label for="top">Edit uses</label>
+          <select id="top">
+            <option value="0">All cameras</option>
+            <option value="1">Most liked only</option>
+            <option value="2">Top 2 liked</option>
+            <option value="3">Top 3 liked</option>
+            <option value="5">Top 5 liked</option>
+          </select>
+        </div>
       </div>
     </div>
     <div class="cams">
@@ -221,339 +197,11 @@
 </section>
 
 <div class="toast" id="net" role="status" hidden></div>
+<div class="ended" id="ended" role="alert" hidden>
+  <div class="card"><p id="ended-msg"></p><button class="btn primary" id="again">Back to start</button></div>
+</div>
 
 <script src="livekit-client.umd.js"></script>
-<script type="module">
-import { pick } from './director.js';
-
-const { Room, RoomEvent, Track, VideoPresets, ConnectionQuality, createAudioAnalyser } = LivekitClient;
-const $ = (s) => document.querySelector(s);
-
-// In a browser, the page's own server hands out tokens. In the app, the pasted event link says where that server is.
-const inApp = !!window.Capacitor?.isNativePlatform();
-let server = inApp ? '' : location.origin;
-let leaving = false, joining = false;
-
-const viewerLink = () => `${server}/#e=${encodeURIComponent($('#event').value.trim())}`;
-
-function readLink(href) {
-  const u = new URL(href), h = new URLSearchParams(u.hash.slice(1));
-  if (inApp) server = u.origin;
-  if (h.get('e')) $('#event').value = h.get('e');
-  if (h.get('crew')) {
-    $('#crew').value = h.get('crew');
-    $('#crew-box').open = true;
-  }
-  showShare();
-}
-
-function showShare() {
-  $('#share').textContent = server ? viewerLink() : '';
-  $('#share-btn').hidden = !server;
-}
-
-$('#share-btn').onclick = async () => {
-  const url = viewerLink();
-  if (navigator.share) return navigator.share({ title: 'Watch live', url }).catch(() => {});
-  const copied = await navigator.clipboard?.writeText(url).then(() => true, () => false);
-  $('#share-btn span').textContent = copied ? 'Link copied' : 'Copy the link below';
-};
-
-$('#app-link').hidden = !inApp;
-$('#link').onchange = () => {
-  try {
-    readLink($('#link').value);
-    localStorage.link = $('#link').value;
-    $('#error').textContent = '';
-  } catch {
-    server = '';
-    showShare();
-    $('#error').textContent = 'Paste the whole link, starting with https://';
-  }
-};
-if (!inApp) readLink(location.href);
-else if (localStorage.link) {
-  $('#link').value = localStorage.link;
-  readLink(localStorage.link);
-}
-$('#event').oninput = showShare;
-$('#name').value = localStorage.name || '';
-$('#error').textContent = sessionStorage.msg || '';
-sessionStorage.removeItem('msg');
-
-for (const role of ['viewer', 'camera', 'commentary']) {
-  $(`#join-${role}`).onclick = async () => {
-    if (joining) return;
-    joining = true;
-    await join(role).catch((e) => { $('#error').textContent = e.message; });
-    joining = false;
-  };
-}
-for (const b of document.querySelectorAll('.leave')) b.onclick = () => { leaving = true; location.reload(); };
-
-async function join(role) {
-  if (!server) {
-    $('#error').textContent = 'Paste the event link first. It starts with https://';
-    return;
-  }
-  localStorage.name = $('#name').value;
-  const q = new URLSearchParams({ role, event: $('#event').value.trim(), name: $('#name').value, crew: $('#crew').value.trim() });
-  const res = await fetch(`${server}/token?${q}`).catch(() => null);
-  const notOurs = 'That link doesn\'t lead to an OpenTelecast server. Check the event link.';
-  if (!res) {
-    $('#error').textContent = 'Can\'t reach the server. Check that the event link starts with https:// and that you\'re online.';
-    return;
-  }
-  if (!res.ok) {
-    // Our server explains itself in plain text (wrong crew key, bad event name). Anything else isn't ours.
-    $('#error').textContent = res.headers.get('content-type')?.startsWith('text/plain') ? await res.text() : notOurs;
-    return;
-  }
-  const { url, token } = await res.json().catch(() => ({}));
-  if (!token) {
-    $('#error').textContent = notOurs;
-    return;
-  }
-  const room = new Room({ adaptiveStream: true, dynacast: true });
-  await room.connect(url, token, { autoSubscribe: false });
-  room.on(RoomEvent.Disconnected, () => leaving || bail('Lost the connection to the event.'));
-  netWatch(room);
-  $('#home').hidden = true;
-  $(`#${role}-screen`).hidden = false;
-  try {
-    await { camera, commentary, viewer: watch }[role](room);
-  } catch (e) {
-    bail(e.name === 'NotAllowedError' ? 'Allow camera and microphone access, then try again.' : e.message);
-  }
-}
-
-function bail(msg) {
-  leaving = true;
-  sessionStorage.msg = msg;
-  location.reload();
-}
-
-function keepAwake() {
-  const lock = () => navigator.wakeLock?.request('screen').catch(() => {});
-  lock();
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && lock());
-}
-
-function clock(el) {
-  const start = Date.now();
-  setInterval(() => {
-    const s = Math.floor((Date.now() - start) / 1000);
-    el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  }, 1000);
-}
-
-// Ground and venue networks drop out: say so instead of freezing silently.
-function netWatch(room) {
-  const say = (msg) => {
-    $('#net').textContent = msg;
-    $('#net').hidden = !msg;
-  };
-  room
-    .on(RoomEvent.Reconnecting, () => say('Reconnecting…'))
-    .on(RoomEvent.Reconnected, () => say(''))
-    .on(RoomEvent.ConnectionQualityChanged, (quality, p) => {
-      if (p === room.localParticipant) say(quality === ConnectionQuality.Poor || quality === ConnectionQuality.Lost ? 'Weak signal' : '');
-    });
-}
-
-async function camera(room) {
-  const me = room.localParticipant;
-  await me.setCameraEnabled(true, { facingMode: 'environment', resolution: VideoPresets.h720.resolution });
-  // Crowd noise is the point here, so the browser's voice filters go off.
-  await me.setMicrophoneEnabled(true, { echoCancellation: false, noiseSuppression: false, autoGainControl: false });
-  const track = me.getTrackPublication(Track.Source.Camera).videoTrack;
-  const preview = $('#preview');
-  track.attach(preview);
-  let facing = 'environment';
-  $('#flip').onclick = () => {
-    facing = facing === 'user' ? 'environment' : 'user';
-    track.restartTrack({ facingMode: facing });
-  };
-  clock($('#cam-time'));
-  keepAwake();
-  // Motion score: how much a 32x18 copy of the picture changed in the last half second. Viewers' editors cut on it.
-  const g = Object.assign(document.createElement('canvas'), { width: 32, height: 18 }).getContext('2d', { willReadFrequently: true });
-  let last;
-  setInterval(() => {
-    g.drawImage(preview, 0, 0, 32, 18);
-    const px = g.getImageData(0, 0, 32, 18).data;
-    let diff = 0;
-    if (last) for (let i = 1; i < px.length; i += 4) diff += Math.abs(px[i] - last[i]); // green channel, close enough to brightness
-    last = px;
-    me.publishData(new TextEncoder().encode((diff / (32 * 18 * 255)).toFixed(4)), { reliable: false, topic: 'motion' });
-  }, 500);
-}
-
-async function commentary(room) {
-  const me = room.localParticipant;
-  await me.setMicrophoneEnabled(true); // voice filters stay on: they push the crowd down under your voice
-  const mic = $('#mute');
-  const { calculateVolume } = createAudioAnalyser(me.getTrackPublication(Track.Source.Microphone).audioTrack);
-  setInterval(() => mic.style.setProperty('--level', calculateVolume().toFixed(3)), 150);
-  mic.onclick = async () => {
-    await me.setMicrophoneEnabled(!me.isMicrophoneEnabled);
-    const on = me.isMicrophoneEnabled;
-    mic.classList.toggle('muted', !on);
-    mic.setAttribute('aria-label', on ? 'Mute' : 'Unmute');
-    $('#mic-state').classList.toggle('off', !on);
-    $('#mic-word').textContent = on ? 'ON AIR' : 'MUTED';
-    $('#mic-hint').textContent = on ? 'Tap to mute' : 'Muted. Tap to talk again.';
-  };
-  clock($('#mic-time'));
-  keepAwake();
-}
-
-const ABOUT = {
-  action: 'Cuts to the camera with the most movement.',
-  fast: 'Quick cuts between the busiest cameras.',
-  calm: 'Holds each shot and cuts only for big moments.',
-  manual: 'Stays on the camera you tap.',
-  grid: 'Shows every camera at once.',
-};
-
-async function watch(room) {
-  const scores = {}, skipped = new Set(), tiles = new Map();
-  let program = null, cutAt = 0, onMain = null, edit = 'action';
-  const sound = $('#sound'), main = $('#program');
-  const people = () => [...room.remoteParticipants.values()];
-  const cams = () => people().filter((p) => p.identity.startsWith('camera-') && p.getTrackPublication(Track.Source.Camera));
-  $('#event-name').textContent = room.name;
-
-  function setEdit(name) {
-    edit = name;
-    document.body.dataset.style = name;
-    for (const b of document.querySelectorAll('[data-edit]')) b.setAttribute('aria-checked', b.dataset.edit === name);
-    $('#edit-note').textContent = ABOUT[name];
-  }
-  for (const b of document.querySelectorAll('[data-edit]')) b.onclick = () => setEdit(b.dataset.edit);
-
-  room.on(RoomEvent.DataReceived, (data, p, _kind, topic) => {
-    if (topic !== 'motion' || !p) return;
-    const v = Math.min(1, Math.max(0, Number(new TextDecoder().decode(data)) || 0)); // a camera can send anything
-    scores[p.identity] = 0.6 * (scores[p.identity] || 0) + 0.4 * v; // smoothed over about a second
-  });
-
-  // Bring the page in line with the room: sound menu, camera tiles, subscriptions, main picture.
-  function sync() {
-    const voices = people().filter((p) => p.identity.startsWith('commentary-'));
-    if (['', ...voices.map((p) => p.identity)].join() !== [...sound.options].map((o) => o.value).join()) {
-      const picked = sound.value;
-      sound.replaceChildren(new Option('Event sound', ''), ...voices.map((p) => new Option(`Commentary: ${p.name}`, p.identity)));
-      sound.value = voices.some((p) => p.identity === picked) ? picked : '';
-    }
-
-    for (const p of cams()) {
-      if (tiles.has(p.identity)) continue;
-      const t = document.createElement('div');
-      t.className = 'tile';
-      t.innerHTML = '<button><video muted playsinline></video><span></span><i></i></button><input type="checkbox" checked aria-label="Use in my edit">';
-      t.querySelector('span').textContent = p.name;
-      t.querySelector('button').onclick = () => {
-        setEdit('manual');
-        cut(p.identity);
-      };
-      t.querySelector('input').onchange = (e) => {
-        if (e.target.checked) skipped.delete(p.identity);
-        else skipped.add(p.identity);
-        sync();
-      };
-      tiles.set(p.identity, t);
-      $('#strip').append(t);
-    }
-    for (const [id, t] of tiles) {
-      if (room.remoteParticipants.has(id)) continue;
-      t.remove();
-      tiles.delete(id);
-    }
-
-    // Pictures of every camera in my edit; sound from the commentator I picked, or else from the camera on air.
-    for (const p of people()) {
-      for (const pub of p.trackPublications.values()) {
-        const want = pub.kind === Track.Kind.Video ? !skipped.has(p.identity) : p.identity === (sound.value || program);
-        if (pub.isDesired !== want) pub.setSubscribed(want);
-      }
-    }
-
-    const onAir = room.remoteParticipants.get(program);
-    const track = onAir?.getTrackPublication(Track.Source.Camera)?.videoTrack;
-    if (track !== onMain) {
-      onMain?.detach(main);
-      track?.attach(main);
-      onMain = track;
-    }
-    for (const [id, t] of tiles) t.classList.toggle('on', id === program);
-    $('#on-air').textContent = onAir?.name ?? '';
-    $('#on-air').hidden = !onAir;
-    $('#status').hidden = tiles.size > 0;
-  }
-
-  function cut(id) {
-    if (id === program) return;
-    program = id;
-    cutAt = performance.now();
-    sync();
-  }
-
-  room
-    .on(RoomEvent.ParticipantConnected, sync)
-    .on(RoomEvent.ParticipantDisconnected, sync)
-    .on(RoomEvent.TrackPublished, sync)
-    .on(RoomEvent.TrackUnpublished, sync)
-    .on(RoomEvent.TrackSubscribed, (track, _pub, p) => {
-      if (track.kind === Track.Kind.Audio) document.body.append(track.attach());
-      else {
-        const v = tiles.get(p.identity)?.querySelector('video');
-        if (v) track.attach(v);
-      }
-      sync();
-    })
-    .on(RoomEvent.TrackUnsubscribed, () => {
-      for (const a of document.querySelectorAll('audio')) if (!a.srcObject) a.remove(); // LiveKit has already detached it
-      sync();
-    })
-    .on(RoomEvent.AudioPlaybackStatusChanged, () => { $('#unmute').hidden = room.canPlaybackAudio; });
-  $('#unmute').onclick = () => room.startAudio();
-  $('#unmute').hidden = room.canPlaybackAudio;
-  sound.onchange = sync;
-  setEdit('action');
-  sync();
-
-  // Full screen where the browser allows it (iPhones don't), turned sideways on phones.
-  const fs = $('#fullscreen');
-  fs.hidden = !document.fullscreenEnabled;
-  fs.onclick = async () => {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else {
-        await $('#viewer-screen').requestFullscreen();
-        await screen.orientation?.lock?.('landscape');
-      }
-    } catch {} // both are extras; some devices refuse them
-  };
-
-  // Sideways, the controls float over the picture: fade them out when nobody touches the screen.
-  let idle;
-  const wake = () => {
-    document.body.classList.remove('idle');
-    clearTimeout(idle);
-    idle = setTimeout(() => document.body.classList.add('idle'), 3500);
-  };
-  for (const type of ['pointermove', 'pointerdown', 'keydown']) addEventListener(type, wake);
-  wake();
-  keepAwake();
-
-  // The editor: every half second, the chosen style says which camera should be on air.
-  setInterval(() => {
-    const pool = cams().filter((p) => !skipped.has(p.identity)).map((p) => ({ id: p.identity, score: scores[p.identity] || 0 }));
-    cut(pick(edit, pool, program, (performance.now() - cutAt) / 1000));
-    for (const [id, t] of tiles) t.querySelector('i').style.width = `${Math.min(100, (scores[id] || 0) * 1000)}%`;
-  }, 500);
-}
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

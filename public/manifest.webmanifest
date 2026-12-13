@@ -1,0 +1,13 @@
+{
+  "name": "OpenTelecast",
+  "short_name": "OpenTelecast",
+  "description": "Local matches and events, live from the phones around the ground.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0c0e",
+  "theme_color": "#0b0c0e",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

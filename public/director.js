@@ -15,7 +15,11 @@ export function pick(style, cams, current, held) {
   const s = STYLES[style];
   if (!s || held < s.min) return current;
   const next = sorted.find((c) => c.id !== current);
-  // ponytail: a shaking phone scores as action too; subtract whole-frame movement if handheld feeds win too often.
   const busier = next && next.score > cur.score * s.margin + 0.005; // the floor keeps sensor noise from cutting
   return next && (busier || held > s.max) ? next.id : current;
 }
+
+// Steady sideways cameras make better TV, so a camera that reports shaking (no tripod) or films upright needs more
+// movement to win. steady is null when the phone has no motion sensor: no penalty then.
+// ponytail: 0.25 and 0.5 are first guesses; tune them on a real match.
+export const weigh = (motion, { steady, upright } = {}) => motion * (steady === false ? 0.25 : 1) * (upright ? 0.5 : 1);
