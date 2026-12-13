@@ -124,6 +124,8 @@ $('#link').onchange = () => {
     localStorage.link = $('#link').value;
     $('#error').textContent = '';
   } catch {
+    server = '';
+    showShare();
     $('#error').textContent = 'Paste the whole link, starting with https://';
   }
 };
@@ -148,14 +150,28 @@ for (const role of ['viewer', 'camera', 'commentary']) {
 for (const b of document.querySelectorAll('.leave')) b.onclick = () => { leaving = true; location.reload(); };
 
 async function join(role) {
+  if (!server) {
+    $('#error').textContent = 'Paste the event link first. It starts with https://';
+    return;
+  }
   localStorage.name = $('#name').value;
   const q = new URLSearchParams({ role, event: $('#event').value.trim(), name: $('#name').value, crew: $('#crew').value.trim() });
   const res = await fetch(`${server}/token?${q}`).catch(() => null);
-  if (!res?.ok) {
-    $('#error').textContent = res ? await res.text() : 'Can\'t reach the server. Check the event link and your connection.';
+  const notOurs = 'That link doesn\'t lead to an OpenTelecast server. Check the event link.';
+  if (!res) {
+    $('#error').textContent = 'Can\'t reach the server. Check that the event link starts with https:// and that you\'re online.';
     return;
   }
-  const { url, token } = await res.json();
+  if (!res.ok) {
+    // Our server explains itself in plain text (wrong crew key, bad event name). Anything else isn't ours.
+    $('#error').textContent = res.headers.get('content-type')?.startsWith('text/plain') ? await res.text() : notOurs;
+    return;
+  }
+  const { url, token } = await res.json().catch(() => ({}));
+  if (!token) {
+    $('#error').textContent = notOurs;
+    return;
+  }
   const room = new Room({ adaptiveStream: true, dynacast: true });
   await room.connect(url, token, { autoSubscribe: false });
   room.on(RoomEvent.Disconnected, () => leaving || bail('Lost the connection to the event.'));
