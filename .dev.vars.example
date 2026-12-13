@@ -1,0 +1,14 @@
+# Settings for the OpenTelecast website. docs/website.md says where each one comes from.
+# For a copy on your own computer, save this file as .dev.vars and fill it in.
+
+# From your LiveKit Cloud project. The URL starts with wss://
+LIVEKIT_URL=
+LIVEKIT_API_KEY=
+LIVEKIT_API_SECRET=
+
+# From the Google Cloud console. The client ID ends with .apps.googleusercontent.com
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Any long random text, for example the output of: openssl rand -base64 32
+SECRET=

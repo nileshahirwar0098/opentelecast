@@ -35,6 +35,39 @@ details[open] summary { margin-bottom: 16px; }
 .field .note { margin-top: 6px; }
 .error { color: #ff7b7b; }
 
+/* The website's screens: sign-in, events, an event, reports */
+h2 { margin: 28px 0 10px; font-size: 17px; }
+a.btn { color: inherit; text-decoration: none; }
+.btn.google { border-color: #dadce0; background: #fff; color: #1f1f1f; }
+.google svg { width: 18px; height: 18px; }
+.btn.danger { border-color: rgb(229 56 59 / .6); background: none; color: #ff7b7b; }
+.btn.small { width: auto; padding: 8px 12px; font-size: 14px; }
+.list { display: grid; gap: 8px; }
+.event { display: grid; gap: 3px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.event > span:last-of-type { color: var(--muted); font-size: 13px; }
+.event .live { justify-self: start; margin-bottom: 4px; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.event-head h2 { margin: 10px 0 2px; font-size: 22px; overflow-wrap: anywhere; }
+.event-head .note { margin-top: 0; }
+.back-link, .account a { color: var(--muted); }
+.account { margin-top: 28px; text-align: center; }
+.link { padding: 0; border: 0; background: none; color: var(--muted); font-size: inherit; text-decoration: underline; }
+
+/* The crew and safety panel, over the viewer's screen */
+.sheet { width: min(92vw, 420px); max-height: 86vh; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); }
+.sheet::backdrop { background: rgb(0 0 0 / .6); }
+.sheet h2 { margin: 0 0 12px; }
+.sheet ul { display: grid; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; }
+.sheet li { display: flex; align-items: center; gap: 6px; }
+.sheet li > span { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.sheet li b { color: var(--text); font-size: 15px; }
+.sheet .stack { margin-top: 14px; }
+#end-btn { margin-top: 14px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sheet .stack { display: flex; gap: 8px; }
+  .sheet .stack > * + * { margin-top: 0; }
+}
+
 /* Shared by the live screens */
 .stage { position: fixed; inset: 0; background: #000; }
 .live { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 5px; background: var(--live); color: #fff; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: .04em; white-space: nowrap; }
@@ -47,7 +80,7 @@ details[open] summary { margin-bottom: 16px; }
 .tag { display: inline-flex; align-items: center; gap: 5px; max-width: 45vw; overflow: hidden; padding: 5px 8px; border-radius: 5px; background: rgb(0 0 0 / .55); font-size: 13px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .tag .ic { width: 14px; height: 14px; }
 .topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 28px max(12px, env(safe-area-inset-left)); background: linear-gradient(rgb(0 0 0 / .55), transparent); }
-.actions { display: flex; align-items: center; gap: 6px; margin-left: auto; transition: opacity .25s; }
+.actions { display: flex; align-items: center; gap: 6px; min-width: 0; margin-left: auto; transition: opacity .25s; }
 .icon { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: rgb(0 0 0 / .4); }
 .bottombar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 12px; padding: 36px 16px max(20px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(0 0 0 / .6)); }
 .overlay-btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border: 1px solid rgb(255 255 255 / .2); border-radius: 10px; background: rgb(0 0 0 / .5); font-weight: 600; }
@@ -102,7 +135,8 @@ details[open] summary { margin-bottom: 16px; }
 #replay { z-index: 2; background: #000; }
 .empty { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; color: var(--muted); }
 .unmute { position: absolute; left: 50%; top: 50%; z-index: 4; padding: 12px 20px; transform: translate(-50%, -50%); border: 0; border-radius: 10px; background: var(--text); color: var(--bg); font-weight: 700; }
-.event-name { margin-right: 4px; color: rgb(255 255 255 / .85); font-size: 14px; font-weight: 600; }
+#on-air { flex-shrink: 0; } /* the camera on air matters more than the event's name, which gives way first */
+.event-name { min-width: 0; max-width: 28vw; margin-right: 4px; overflow: hidden; color: rgb(255 255 255 / .85); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .score, .sponsor { position: absolute; bottom: 10px; z-index: 2; display: grid; gap: 3px; padding: 7px 10px; border-radius: 8px; background: rgb(11 12 14 / .86); line-height: 1.2; }
 .score { left: 10px; max-width: 64%; font-variant-numeric: tabular-nums; }
 .score .line { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }

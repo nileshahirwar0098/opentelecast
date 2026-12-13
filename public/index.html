@@ -22,17 +22,50 @@
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1 7.8 7.7 7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></symbol>
   <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 15a9 9 0 1 0 2.1-9.4L3 10"/></symbol>
   <symbol id="i-slow" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h12l-2.5 4.5L17 13H5"/></symbol>
 </svg>
 
-<main id="home">
+<main id="home" hidden>
   <h1>OpenTelecast</h1>
   <p class="lede">Local matches and events, live from the phones around the ground.</p>
-  <div class="card">
+
+  <!-- On an OpenTelecast website (site.js) one of these screens shows at a time. On a server.js host only "event". -->
+  <div class="card" data-show="signin" hidden>
+    <a class="btn google" id="google" href="/auth/login"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</a>
+    <p class="note">Sign in to watch or join an event. We keep only an anonymous ID from your Google account: not your name, email or photo.</p>
+  </div>
+
+  <section data-show="events" hidden>
+    <h2>Live and coming up</h2>
+    <div class="list" id="event-list"></div>
+    <details class="card" id="new-event-box">
+      <summary>Organise an event</summary>
+      <form id="new-event">
+        <div class="field"><label for="ev-name">Name</label><input id="ev-name" maxlength="60" required pattern=".*\S.*" title="Give the event a name" placeholder="Sunday final: Rangers v Strikers"></div>
+        <div class="field"><label for="ev-place">Where (optional)</label><input id="ev-place" maxlength="60" placeholder="Kamla Nehru Park"></div>
+        <div class="field"><label for="ev-starts">Starts</label><input id="ev-starts" type="datetime-local" required></div>
+        <label class="check"><input type="checkbox" id="ev-listed" checked>Show it in this list. Untick to keep it to people you send the link.</label>
+        <button class="btn primary">Create the event</button>
+      </form>
+    </details>
+  </section>
+
+  <section data-show="admin" hidden>
+    <h2>Reports</h2>
+    <div class="list" id="report-list"></div>
+  </section>
+
+  <div class="event-head" data-show="event" hidden>
+    <a class="back-link" href="#">All events</a>
+    <h2 id="event-title"></h2>
+    <p class="note" id="event-when"></p>
+  </div>
+  <div class="card" id="join-card" data-show="event">
     <div class="field" id="app-link" hidden>
       <label for="link">Event link</label>
       <input id="link" type="url" inputmode="url" placeholder="Paste the link you were sent">
     </div>
-    <div class="field">
+    <div class="field" data-show="self">
       <label for="event">Event</label>
       <input id="event" value="main" autocapitalize="off" autocomplete="off" spellcheck="false">
     </div>
@@ -42,13 +75,13 @@
     </div>
     <p class="note" id="share"></p>
   </div>
-  <details class="card" id="crew-box">
+  <details class="card" id="crew-box" data-show="event">
     <summary>At the event? Join the crew</summary>
     <div class="field">
       <label for="name">Your name or spot</label>
       <input id="name" placeholder="Bowler's end" maxlength="40">
     </div>
-    <div class="field">
+    <div class="field" data-show="self">
       <label for="crew">Crew key</label>
       <input id="crew" autocapitalize="off" autocomplete="off" spellcheck="false">
     </div>
@@ -63,7 +96,9 @@
       <button class="btn" id="join-scorer"><svg class="ic" aria-hidden="true"><use href="#i-tally"/></svg>Scorer</button>
     </div>
   </details>
+  <button class="btn danger" id="end-btn" hidden>End the event</button>
   <p class="note error" id="error" role="alert"></p>
+  <p class="note account" data-show="events event admin" hidden>Signed in, ID <span id="my-id"></span> · <a href="#">Events</a><span id="admin-link" hidden> · <a href="#admin">Reports</a></span> · <button class="link" id="signout">Sign out</button></p>
 </main>
 
 <section class="stage" id="camera-screen" hidden>
@@ -152,6 +187,7 @@
     <span class="tag" id="on-air" hidden></span>
     <div class="actions">
       <span class="event-name" id="event-name"></span>
+      <button class="icon" id="safety" aria-label="Crew and safety" hidden><svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg></button>
       <button class="icon" id="fullscreen" aria-label="Full screen" hidden><svg class="ic" aria-hidden="true"><use href="#i-full"/></svg></button>
       <button class="icon leave" aria-label="Leave"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
@@ -196,6 +232,17 @@
   </div>
 </section>
 
+<dialog class="sheet" id="safety-panel" aria-labelledby="safety-title">
+  <h2 id="safety-title">Crew and safety</h2>
+  <ul id="crew-list"></ul>
+  <p class="note">Reports from 3 different people take someone off this event, or the event off the list, until a moderator looks.</p>
+  <p class="note error" id="safety-error" role="alert"></p>
+  <div class="stack">
+    <button class="btn" id="report-event">Report this event</button>
+    <button class="btn danger" id="end-event" hidden>End the event</button>
+    <button class="btn" id="safety-close">Close</button>
+  </div>
+</dialog>
 <div class="toast" id="net" role="status" hidden></div>
 <div class="ended" id="ended" role="alert" hidden>
   <div class="card"><p id="ended-msg"></p><button class="btn primary" id="again">Back to start</button></div>

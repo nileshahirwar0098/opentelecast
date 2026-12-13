@@ -1,0 +1,5 @@
+# Headers for the page when Cloudflare serves it (see wrangler.jsonc); server.js sends the same ones itself.
+/*
+  Content-Security-Policy: default-src 'self'; connect-src 'self' https: wss: http: ws:; media-src 'self' blob:; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

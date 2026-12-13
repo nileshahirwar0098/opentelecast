@@ -7,8 +7,10 @@
   "scripts": {
     "start": "node server.js",
     "host": "node host.js",
+    "site": "wrangler dev",
+    "deploy": "wrangler deploy",
     "test": "node test/unit.js",
-    "e2e": "node test/e2e.js",
+    "e2e": "node test/e2e.js && node test/online.js",
     "bench": "node test/bench.js"
   },
   "devDependencies": {
@@ -17,6 +19,7 @@
     "@capacitor/core": "^9.2.0",
     "@capacitor/ios": "^9.2.0",
     "livekit-client": "^2.26.3",
-    "playwright-core": "^1.66.0"
+    "playwright-core": "^1.66.0",
+    "wrangler": "^4.173.1"
   }
 }

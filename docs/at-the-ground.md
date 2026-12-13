@@ -1,6 +1,6 @@
-# Setting up a match
+# Hosting a match at the ground
 
-For whoever organises the broadcast. About 15 minutes the first time, 2 minutes after that.
+For whoever organises the broadcast, with no website and no accounts: a laptop or an Android phone at the ground runs everything. About 15 minutes the first time, 2 minutes after that. With an [OpenTelecast website](website.md) you need none of this: organise the event there, and the crew and viewers join from its list.
 
 ## What you need
 

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { extname, join } from 'node:path';
 import { sign } from './jwt.js';
+import { ROLES, clean } from './rules.js';
 
 const {
   PORT = '8080',
@@ -14,19 +15,8 @@ const {
   CREW_KEY = randomBytes(6).toString('hex'), // camera, commentary and scorer need it, watching doesn't
 } = process.env;
 
-// What each role may do in the LiveKit room.
-const ROLES = {
-  camera: { canPublish: true, canPublishSources: ['camera', 'microphone'], canPublishData: true, canSubscribe: false },
-  commentary: { canPublish: true, canPublishSources: ['microphone'], canPublishData: false, canSubscribe: false },
-  scorer: { canPublish: false, canPublishData: false, canSubscribe: false, canUpdateOwnMetadata: true }, // the score rides on its attributes
-  viewer: { canPublish: false, canPublishData: false, canSubscribe: true, hidden: true },
-};
-
 const EVENT = /^[\w-]{1,64}$/;
 const BAD_EVENT = [400, 'Event names use letters, digits, - and _ only.'];
-// No invisible or direction-changing characters (joiners stay: emoji and Indian scripts need them); line breaks and
-// other controls become one space. Cut by characters, not UTF-16 units, so an emoji is never split in half.
-const clean = (s, max) => [...(s || '').replace(/(?![\u200c\u200d])\p{Cf}/gu, '').replace(/[\p{Cc}\s]+/gu, ' ').trim()].slice(0, max).join('').trimEnd();
 function same(a, b) {
   const x = Buffer.from(a), y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
@@ -86,7 +76,7 @@ const API = { '/token': (q) => token(q), '/likes': (q, req) => like(q, req.metho
 const ROOT = join(import.meta.dirname, 'public');
 // Only this server's own scripts run, even if someone gets text onto the page. Media servers can be anywhere.
 const SAFE = {
-  'content-security-policy': "default-src 'self'; connect-src 'self' https: wss: http: ws:; media-src 'self' blob:; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
+  'content-security-policy': "default-src 'self'; connect-src 'self' https: wss: http: ws:; media-src 'self' blob:; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
 };

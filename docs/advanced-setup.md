@@ -1,6 +1,6 @@
 # Advanced setup
 
-For running your own server, building the apps, developing and tuning. The everyday route is in [simple-setup.md](simple-setup.md); the reasoning is in [design.md](design.md).
+For running your own server, building the apps, developing and tuning. The everyday routes are an [OpenTelecast website](website.md) and [hosting at the ground](at-the-ground.md); the reasoning is in [design.md](design.md).
 
 ## Develop on your computer
 
@@ -17,10 +17,11 @@ Open the crew link in one tab and join as a camera; open http://localhost:8080 i
 | Command | What it does | Needs |
 |---|---|---|
 | `npm test` | Unit tests for the editor and the scoring | Node |
-| `npm run e2e` | 47 checks with a real LiveKit and six headless Chrome phones | `livekit-server`, Google Chrome |
+| `npm run e2e` | 47 checks with a real LiveKit and six headless Chrome phones, then 47 for the website | `livekit-server`, Google Chrome |
+| `npm run site` | The website on your computer, as in [website.md](website.md#develop-it-on-your-computer) | `.dev.vars`, `livekit-server` |
 | `npm run bench` | Picture delay, cut times and bandwidth, as in [design.md](design.md#measurements) | the same |
 
-The e2e suite and the benchmark start their own LiveKit (port 7880) and app server (8090), so stop other copies first. `CHROME=/path/to/chrome` picks a different browser.
+The e2e suite and the benchmark start their own LiveKit (port 7880) and app server (8090), and the website half starts Wrangler (8091) and a stand-in for Google (8099), so stop other copies first. `CHROME=/path/to/chrome` picks a different browser.
 
 ## What `npm run host` does
 
@@ -94,7 +95,7 @@ GitHub Actions builds both on every pull request and every push to main (`.githu
 
 LiveKit is written in Go, and Go's `net.Interfaces()` fails inside Android apps that target SDK 30 or later ([golang/go#40569](https://github.com/golang/go/issues/40569)), because Android stopped letting such apps read the network interface list directly. LiveKit needs that list to tell phones where to send video. Google Play requires apps to target a recent SDK, so an in-app host would mean patching LiveKit.
 
-Termux's F-Droid and GitHub builds target SDK 28, where the old way still works (its Google Play build targets a newer SDK), so `npm run host` runs there with LiveKit's Linux build. That route is in [simple-setup.md](simple-setup.md#a-phone-as-the-host) and has not been tried on a real phone yet.
+Termux's F-Droid and GitHub builds target SDK 28, where the old way still works (its Google Play build targets a newer SDK), so `npm run host` runs there with LiveKit's Linux build. That route is in [at-the-ground.md](at-the-ground.md#a-phone-as-the-host) and has not been tried on a real phone yet.
 
 ## Tuning
 

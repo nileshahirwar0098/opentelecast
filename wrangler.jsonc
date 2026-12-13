@@ -1,0 +1,11 @@
+// The OpenTelecast website on Cloudflare: worker.js answers sign-in and the API, and the files in public/ are served
+// as they are. Settings and secrets: docs/website.md.
+{
+  "name": "opentelecast",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-08",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "public" },
+  // Created on the first deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "opentelecast" }]
+}
