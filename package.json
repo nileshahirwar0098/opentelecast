@@ -6,6 +6,7 @@
   "license": "MIT",
   "scripts": {
     "start": "node server.js",
+    "host": "node host.js",
     "test": "node test/unit.js"
   },
   "devDependencies": {
