@@ -1,6 +1,7 @@
 // The whole app: home screen, the four roles, and the viewer's editor. Loaded by index.html.
 import { pick, weigh } from './director.js';
 import { highlight, summary, valid } from './score.js';
+import { named, safety, site } from './site.js';
 
 const { Room, RoomEvent, Track, VideoPresets, ConnectionQuality, DisconnectReason, createAudioAnalyser } = LivekitClient;
 const $ = (s) => document.querySelector(s);
@@ -74,6 +75,9 @@ for (const role of ['viewer', 'camera', 'commentary', 'scorer']) {
   };
 }
 for (const b of document.querySelectorAll('.leave')) b.onclick = () => { leaving = true; location.reload(); };
+// On an OpenTelecast website people sign in and pick an event from a list; site() is null on a server.js host.
+const online = inApp ? null : await site().catch((e) => { console.warn(e); return null; });
+$('#home').hidden = false;
 
 async function join(role) {
   if (!server) {
@@ -103,7 +107,7 @@ async function join(role) {
     console.warn(e);
     throw new Error('Can\'t connect to the event right now. Check your signal, then try again.');
   });
-  room.on(RoomEvent.Disconnected, (why) => leaving || ended(why === DisconnectReason.ROOM_DELETED ? 'The event has ended.' : 'Lost the connection to the event.'));
+  room.on(RoomEvent.Disconnected, (why) => leaving || ended(GOODBYE[why] || 'Lost the connection to the event.'));
   netWatch(room);
   $('#home').hidden = true;
   $(`#${role}-screen`).hidden = false;
@@ -113,6 +117,12 @@ async function join(role) {
     bail(e.name === 'NotAllowedError' ? 'Allow camera and microphone access, then try again.' : e.message);
   }
 }
+
+const GOODBYE = {
+  [DisconnectReason.ROOM_DELETED]: 'The event has ended.',
+  [DisconnectReason.PARTICIPANT_REMOVED]: 'You were removed from this event.',
+  [DisconnectReason.DUPLICATE_IDENTITY]: 'You joined this event again from another tab or phone.',
+};
 
 function bail(msg) {
   leaving = true;
@@ -124,6 +134,7 @@ function bail(msg) {
 function ended(msg) {
   leaving = true;
   notice('');
+  document.querySelector('dialog[open]')?.close();
   $('#ended-msg').textContent = msg;
   $('#ended').hidden = false;
 }
@@ -271,7 +282,7 @@ function scorer(room) {
   } catch {
     match = null;
   }
-  $('#pad-event').textContent = room.name;
+  $('#pad-event').textContent = named(room);
   keepAwake();
 
   function paint() {
@@ -397,7 +408,8 @@ async function watch(room) {
     const v = tiles.get(id)?.querySelector('video');
     return v?.videoHeight > v?.videoWidth;
   };
-  $('#event-name').textContent = room.name;
+  $('#event-name').textContent = named(room);
+  if (online) safety(room);
 
   function setEdit(name) {
     edit = name;

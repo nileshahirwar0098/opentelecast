@@ -1,13 +1,23 @@
-// Test harness: starts LiveKit and the app server on this machine and opens phones in headless Chrome with fake
-// cameras. Needs livekit-server on the PATH and Google Chrome (or CHROME=/path/to/chrome).
+// Test harness: starts LiveKit and the app server (server.js, or the website in wrangler dev) on this machine and
+// opens phones in headless Chrome with fake cameras. Needs livekit-server on the PATH and Google Chrome (or
+// CHROME=/path/to/chrome).
 import { spawn } from 'node:child_process';
+import { createHmac } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { join as path } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { sign } from '../jwt.js';
 
 export const APP = 'http://localhost:8090'; // not 8080, so a copy you are running doesn't get in the way
+export const SITE = 'http://localhost:8091'; // the website
+export const GOOGLE = 'http://127.0.0.1:8099'; // stands in for Google's sign-in
 const LIVEKIT = 'http://127.0.0.1:7880';
 const errors = [];
-let failed = 0, ending = false; // once the host ends the event, LiveKit logs its connections closing: expected
+let failed = 0, ending = false; // once the event ends, LiveKit logs its connections closing: expected
+export const goodbyes = () => { ending = true; }; // call just before the event ends
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Polls get() until want matches what it returns (a value, a RegExp or a test function), then prints ok or not ok.
@@ -33,16 +43,89 @@ export async function until(get, what, ms = 15000) {
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-// LiveKit in dev mode (keys devkey/secret, this machine only) and the app server, with crew key testcrew.
-export async function start() {
-  const kids = [
-    spawn('livekit-server', ['--dev', '--bind', '127.0.0.1'], { stdio: 'ignore' }),
-    spawn(process.execPath, ['server.js'], {
+const livekit = () => spawn('livekit-server', ['--dev', '--bind', '127.0.0.1'], { stdio: 'ignore' }); // keys devkey/secret
+
+// A copy left running would answer in place of ours, so the tests refuse to start over one. They give it 5 seconds
+// first: the suite before (npm run e2e runs two) may still be stopping its LiveKit.
+async function vacant(...urls) {
+  for (const url of urls) {
+    for (let tries = 0; await fetch(url).then(() => true, () => false); tries++) {
+      if (tries === 20) {
+        console.error(`Something is already running at ${url}. Stop it first.`);
+        process.exit(1);
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+}
+
+// LiveKit in dev mode (this machine only) and the app server, with crew key testcrew.
+export const start = async () => await vacant(LIVEKIT, APP) || boot([
+  livekit(),
+  spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, PORT: '8090', LIVEKIT_URL: 'ws://127.0.0.1:7880', CREW_KEY: 'testcrew' },
+    stdio: 'ignore',
+  }),
+], APP);
+
+// The website: worker.js in wrangler dev with a fresh local database, LiveKit, and a stand-in for Google that
+// signs in whoever the browser's "who" cookie names (see signIn). admins: those names become moderators.
+const SECRET = 'e2e-secret';
+export const uidOf = (who) => createHmac('sha256', SECRET).update(`google:${who}`).digest('base64url').slice(0, 16);
+export async function startSite(admins = []) {
+  await vacant(LIVEKIT, SITE, GOOGLE);
+  const dir = mkdtempSync(path(tmpdir(), 'opentelecast-'));
+  writeFileSync(path(dir, 'env'), Object.entries({
+    LIVEKIT_URL: 'ws://127.0.0.1:7880',
+    LIVEKIT_API_KEY: 'devkey',
+    LIVEKIT_API_SECRET: 'secret',
+    GOOGLE_CLIENT_ID: 'e2e-client',
+    GOOGLE_CLIENT_SECRET: 'e2e-client-secret',
+    GOOGLE_AUTH_URL: `${GOOGLE}/auth`,
+    GOOGLE_TOKEN_URL: `${GOOGLE}/token`,
+    SECRET,
+    ADMINS: admins.map(uidOf).join(','),
+  }).map(([k, v]) => `${k}=${v}`).join('\n'));
+  const google = fakeGoogle();
+  const stop = await boot([
+    livekit(),
+    spawn(process.execPath, [fileURLToPath(new URL('../node_modules/wrangler/bin/wrangler.js', import.meta.url)), 'dev',
+      '--port', '8091', '--ip', '127.0.0.1', '--env-file', path(dir, 'env'), '--persist-to', path(dir, 'state'), '--show-interactive-dev-session=false'], {
       cwd: new URL('..', import.meta.url),
-      env: { ...process.env, PORT: '8090', LIVEKIT_URL: 'ws://127.0.0.1:7880', CREW_KEY: 'testcrew' },
+      env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
       stdio: 'ignore',
     }),
-  ];
+  ], SITE);
+  return () => {
+    stop();
+    google.close();
+    rmSync(dir, { recursive: true, force: true });
+  };
+}
+
+// Google's two steps, as the site uses them: the sign-in page sends the browser back with a code, and the site
+// swaps the code (here, the person's name) for an ID token. Checks the client secret like Google does.
+function fakeGoogle() {
+  return http.createServer((req, res) => {
+    const u = new URL(req.url, GOOGLE);
+    if (u.pathname === '/auth') {
+      const back = new URL(u.searchParams.get('redirect_uri'));
+      const who = /(?:^|; )who=([^;]+)/.exec(req.headers.cookie || '')?.[1];
+      back.search = new URLSearchParams(who ? { code: who, state: u.searchParams.get('state') } : { error: 'access_denied', state: u.searchParams.get('state') });
+      return res.writeHead(302, { location: back.href }).end();
+    }
+    let body = '';
+    req.on('data', (c) => { body += c; }).on('end', () => {
+      const q = new URLSearchParams(body), b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+      if (q.get('client_secret') !== 'e2e-client-secret') return res.writeHead(401).end('{}');
+      const claims = { iss: 'https://accounts.google.com', aud: q.get('client_id'), sub: q.get('code'), exp: Math.floor(Date.now() / 1000) + 3600 };
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id_token: `${b64({ alg: 'RS256' })}.${b64(claims)}.sig` }));
+    });
+  }).listen(8099, '127.0.0.1');
+}
+
+async function boot(kids, app) {
   let up = false;
   for (const k of kids) {
     k.on('error', (e) => {
@@ -51,14 +134,13 @@ export async function start() {
     });
     k.on('exit', (code) => {
       if (up) return;
-      console.error(`${k.spawnargs.join(' ')} stopped (exit ${code}). Is something else using port 7880 or 8090?`);
+      console.error(`${k.spawnargs.join(' ')} stopped (exit ${code}). Is something else using port 7880 or ${new URL(app).port}?`);
       process.exit(1);
     });
   }
   process.on('exit', () => kids.forEach((k) => k.kill())); // also when a test throws
   await until(() => fetch(LIVEKIT).then(() => true), 'LiveKit');
-  await until(() => fetch(APP).then(() => true), 'the app server');
-  await wait(300); // a copy left running elsewhere answers too; ours would have exited by now
+  await until(() => fetch(app).then(() => true), 'the app server', 30000);
   up = true;
   return () => kids.forEach((k) => k.kill());
 }
@@ -73,7 +155,8 @@ export const browser = () => chromium.launch({
 export async function phone(b, label, { viewport = { width: 390, height: 844 }, scale = 1, camera, spy } = {}) {
   const page = await (await b.newContext({ viewport, deviceScaleFactor: scale })).newPage();
   page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && !ending && errors.push(`${label}: ${m.text()}`));
+  // Chrome also logs every HTTP error the app gets back; the app answers those itself (sign in first, wrong key).
+  page.on('console', (m) => m.type() === 'error' && !ending && !m.text().startsWith('Failed to load resource') && errors.push(`${label}: ${m.text()}`));
   page.on('dialog', (d) => d.accept());
   if (camera) await page.addInitScript(fakeCamera, camera);
   if (spy) {
@@ -119,6 +202,27 @@ function fakeCamera(kind) {
   };
 }
 
+// Signs a phone in on the website as who (the stand-in for Google uses the name as the account), at the page hash.
+export async function signIn(page, who, hash = '') {
+  await page.context().addCookies([{ name: 'who', value: who, url: GOOGLE }]);
+  await page.goto(`${SITE}/${hash}`);
+  await page.click('#google');
+  await page.waitForSelector('#signout', { state: 'visible' });
+  return page;
+}
+
+// Joins the event on screen on the website. Crew roles fill in a name (and a sponsor) first.
+export async function take(page, role, { name = '', ad = '' } = {}) {
+  if (role !== 'viewer') {
+    await page.evaluate(() => { document.querySelector('#crew-box').open = true; });
+    await page.fill('#name', name);
+    await page.fill('#ad', ad);
+  }
+  await page.click(`#join-${role}`);
+  await page.waitForSelector(`#${role}-screen:not([hidden])`, { timeout: 15000 });
+  return page;
+}
+
 export async function join(page, role, { event, name = '', ad = '' }) {
   await page.goto(`${APP}/#e=${event}${role === 'viewer' ? '' : '&crew=testcrew'}`);
   if (role !== 'viewer') {
@@ -132,7 +236,7 @@ export async function join(page, role, { event, name = '', ad = '' }) {
 
 // What the host's Ctrl-C does: delete the room, which sends everyone in it away.
 export function endEvent(room) {
-  ending = true;
+  goodbyes();
   const auth = sign({ iss: 'devkey', exp: Math.floor(Date.now() / 1000) + 60, video: { roomCreate: true } }, 'secret');
   return fetch(`${LIVEKIT}/twirp/livekit.RoomService/DeleteRoom`, {
     method: 'POST',
